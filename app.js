@@ -44,6 +44,7 @@
           (m) => m && (m.role === "user" || m.role === "assistant") && typeof m.content === "string"
         );
         if (typeof c.title !== "string" || !c.title) c.title = "新しいチャット";
+        if (typeof c.topic !== "string") c.topic = null;
       });
       activeId = data.activeId && conversations.some((c) => c.id === data.activeId) ? data.activeId : null;
     } catch (e) {
@@ -65,7 +66,7 @@
   }
 
   function createConversation(switchTo) {
-    const conv = { id: uid(), title: "新しいチャット", messages: [], createdAt: Date.now() };
+    const conv = { id: uid(), title: "新しいチャット", messages: [], topic: null, createdAt: Date.now() };
     conversations.unshift(conv);
     if (switchTo !== false) {
       activeId = conv.id;
@@ -208,8 +209,13 @@
 
     try {
       await sleep(450 + Math.random() * 700);
-      const result = ENGINE.generateReply(MODEL, text);
+      const recent = conv.messages
+        .filter((m) => m.role === "assistant")
+        .slice(-6)
+        .map((m) => m.content);
+      const result = ENGINE.generateReply(MODEL, text, { recent: recent, topic: conv.topic || null });
       const replyText = result && result.text ? result.text : "そう。";
+      if (result && result.topic) conv.topic = result.topic;
 
       content.textContent = "";
       const textNode = document.createTextNode("");
@@ -279,6 +285,7 @@
     if (!window.confirm("この会話を削除しますか？")) return;
     conv.messages = [];
     conv.title = "新しいチャット";
+    conv.topic = null;
     save();
     renderSidebar();
     renderChat();
