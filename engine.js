@@ -296,12 +296,16 @@
     return set;
   }
 
-  function pickFresh(pool, recent, ng, model) {
+  function pickFresh(pool, recent, ng, model, avoid) {
     const recentSet = new Set(recent || []);
     const clean = pool.filter((t) => validReply(t, model, ng));
     if (!clean.length) return null;
     const fresh = clean.filter((t) => !recentSet.has(t));
-    const candidates = fresh.length ? fresh : clean;
+    let candidates = fresh.length ? fresh : clean;
+    if (avoid && candidates.length > 1) {
+      const filtered = candidates.filter((t) => t !== avoid);
+      if (filtered.length) candidates = filtered;
+    }
     return candidates[Math.floor(Math.random() * candidates.length)];
   }
 
@@ -370,21 +374,21 @@
     // 1) 短い相槌は直前の話題に応じて返す
     if (ACK_RE.test(input)) {
       const topic = opts.topic && FOLLOW_UPS[opts.topic] ? opts.topic : "greeting";
-      const reply = pickFresh(FOLLOW_UPS[topic] || [], recent, ng, model);
+      const reply = pickFresh(FOLLOW_UPS[topic] || [], recent, ng, model, input);
       if (reply) return { text: reply, topic: topic, source: "ack" };
     }
 
     // 2) 会話ルールにマッチしたら、その話題らしい返答
     for (const rule of RULES) {
       if (rule.re.test(input) || rule.re.test(lower)) {
-        const reply = pickFresh(rule.replies, recent, ng, model);
+        const reply = pickFresh(rule.replies, recent, ng, model, input);
         if (reply) return { text: reply, topic: rule.id, source: "rule:" + rule.id };
       }
     }
 
     // 3) ルールに合わない場合は、タマホーム風の相づち＋質問 sometimes
     if (Math.random() < 0.42) {
-      const reply = pickFresh(FALLBACK_CONVERSATION, recent, ng, model);
+      const reply = pickFresh(FALLBACK_CONVERSATION, recent, ng, model, input);
       if (reply) return { text: reply, topic: opts.topic || "other", source: "fallback-conversation" };
     }
 
