@@ -1,11 +1,32 @@
-/* ブラウザ内小型LLM（LFM2.5 1.2B JP / Transformers.js + WebGPU） */
+/* ブラウザ内小型LLM（Transformers.js + WebGPU）
+ * - スマホ向け: LFM2.5-350M（q4・約280MB）
+ * - 高品質: LFM2.5-1.2B JP（q4f16・約744MB）
+ */
 (function (global) {
   "use strict";
 
   const TRANSFORMERS_CDN = "https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2/+esm";
-  const MODEL_ID = "LiquidAI/LFM2.5-1.2B-JP-202606-ONNX";
-  const MODEL_LABEL = "LFM2.5 1.2B JP";
-  const MODEL_SIZE = "約744MB";
+
+  const MODELS = {
+    lfm350: {
+      key: "lfm350",
+      id: "onnx-community/LFM2.5-350M-ONNX",
+      label: "LFM2.5 350M",
+      size: "約280MB",
+      dtype: "q4",
+      device: "webgpu",
+      note: "スマホ向け・軽量高速",
+    },
+    lfm12: {
+      key: "lfm12",
+      id: "LiquidAI/LFM2.5-1.2B-JP-202606-ONNX",
+      label: "LFM2.5 1.2B JP",
+      size: "約744MB",
+      dtype: "q4f16",
+      device: "webgpu",
+      note: "日本語特化・高品質",
+    },
+  };
 
   const SYSTEM_PROMPT = `あなたは「タマホーム」として、ユーザーと短い雑談をする。一人称は「おれ」。相手には「そっち」や「〜？」を使い、親しみやすく少しぶっきらぼうな口調で話す。
 話し方の特徴:
@@ -32,11 +53,25 @@
   ];
 
   let generator = null;
+  let loadedKey = null;
   let loadingPromise = null;
+  let loadingKey = null;
   let ngWords = null;
 
   function isSupported() {
     return typeof navigator !== "undefined" && !!navigator.gpu;
+  }
+
+  function getModels() {
+    return Object.values(MODELS).map((m) => ({ key: m.key, label: m.label, size: m.size, note: m.note }));
+  }
+
+  function getModel(key) {
+    return MODELS[key] || MODELS.lfm350;
+  }
+
+  function isLoaded(key) {
+    return !!generator && loadedKey === (key || loadedKey);
   }
 
   function getNgWords() {
@@ -85,9 +120,11 @@
     return typeof gen === "string" ? gen : String(gen || "");
   }
 
-  async function load(onProgress) {
-    if (generator) return generator;
-    if (loadingPromise) return loadingPromise;
+  async function load(modelKey, onProgress) {
+    const spec = getModel(modelKey);
+    if (generator && loadedKey === spec.key) return generator;
+    if (loadingPromise && loadingKey === spec.key) return loadingPromise;
+    loadingKey = spec.key;
     loadingPromise = (async () => {
       if (!isSupported()) {
         throw new Error("このブラウザはWebGPUに対応していません。Chrome / Edge の最新版でお試しください。");
@@ -106,9 +143,9 @@
         throw new Error("Transformers.js の読み込みに失敗しました。");
       }
       try {
-        generator = await pipeline("text-generation", MODEL_ID, {
-          dtype: "q4f16",
-          device: "webgpu",
+        const pipe = await pipeline("text-generation", spec.id, {
+          dtype: spec.dtype,
+          device: spec.device,
           progress_callback: (p) => {
             try {
               if (typeof onProgress === "function") onProgress(p);
@@ -117,15 +154,18 @@
             }
           },
         });
+        generator = pipe;
+        loadedKey = spec.key;
+        return pipe;
       } catch (e) {
         throw new Error("モデルの読み込みに失敗しました: " + (e && e.message ? e.message : String(e)));
       }
-      return generator;
     })();
     try {
       return await loadingPromise;
     } catch (e) {
       loadingPromise = null;
+      loadingKey = null;
       throw e;
     }
   }
@@ -149,7 +189,6 @@
     }
     hist = hist.slice(-6);
 
-    let lastText = "";
     let lastError = null;
     for (let attempt = 0; attempt < 2; attempt++) {
       try {
@@ -167,7 +206,6 @@
           repetition_penalty: 1.05,
         });
         const text = cleanupText(extractGeneratedText(output));
-        lastText = text;
         if (isSafeReply(text)) return text;
       } catch (e) {
         lastError = e;
@@ -181,11 +219,12 @@
     isSupported,
     load,
     generate,
-    isLoaded: function () {
-      return !!generator;
+    isLoaded,
+    getModels,
+    getModel,
+    getLoadedKey: function () {
+      return loadedKey;
     },
-    MODEL_ID,
-    MODEL_LABEL,
-    MODEL_SIZE,
+    MODELS,
   };
 })(window);

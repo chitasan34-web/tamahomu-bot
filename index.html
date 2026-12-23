@@ -7,7 +7,7 @@
   <meta name="description" content="たまほ〜むさんの発言を学習した、ファンメイドの模倣チャットボットです。">
   <title>タマホームbot</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='32' fill='%2310a37f'/%3E%3Ctext x='32' y='43' text-anchor='middle' font-size='34' font-family='sans-serif' font-weight='700' fill='white'%3E%E3%82%BF%3C/text%3E%3C/svg%3E">
-  <link rel="stylesheet" href="style.css?v=4">
+  <link rel="stylesheet" href="style.css?v=5">
 </head>
 <body>
   <div class="app">
@@ -52,7 +52,7 @@
           <section class="empty-state" id="emptyState">
             <div class="empty-logo">タ</div>
             <h1>何か話しかけてみて</h1>
-            <p>ブラウザ内の小型LLM（LFM2.5 1.2B JP）と会話できます。マルコフ連鎖のランダム生成にも切り替え可能です。</p>
+            <p>ブラウザ内の小型LLMと会話できます。スマホ向けの軽量モデル（LFM2.5 350M・約280MB）と、高品質モデル（LFM2.5 1.2B JP・約744MB）を選べます。マルコフ連鎖のランダム生成にも切り替え可能です。</p>
             <div class="chips">
               <button class="chip" type="button" data-prompt="こんにちは">こんにちは</button>
               <button class="chip" type="button" data-prompt="今日なに食べた？">今日なに食べた？</button>
@@ -68,7 +68,11 @@
         <div class="llm-bar" id="llmBar">
           <div class="llm-info">
             <span class="llm-dot" id="llmDot"></span>
-            <span id="llmStatus">ブラウザ内LLM（LFM2.5 1.2B JP・約744MB）</span>
+            <select id="llmModelSelect" class="llm-model-select" aria-label="使用するLLMモデル">
+              <option value="lfm350">LFM2.5 350M（スマホ向け・約280MB）</option>
+              <option value="lfm12">LFM2.5 1.2B JP（高品質・約744MB）</option>
+            </select>
+            <span id="llmStatus">モデル未読み込み</span>
           </div>
           <button class="llm-load-btn" id="llmLoadBtn" type="button">モデルを読み込む</button>
         </div>
@@ -84,9 +88,9 @@
     </main>
   </div>
 
-  <script src="engine.js?v=4"></script>
-  <script src="model.js?v=4"></script>
-  <script src="llm.js?v=4"></script>
-  <script src="app.js?v=4"></script>
+  <script src="engine.js?v=5"></script>
+  <script src="model.js?v=5"></script>
+  <script src="llm.js?v=5"></script>
+  <script src="app.js?v=5"></script>
 </body>
 </html>

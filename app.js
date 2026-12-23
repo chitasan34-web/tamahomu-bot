@@ -6,6 +6,7 @@
   const LLM = window.TamahomeLLM;
   const STORAGE_KEY = "tamahomu_chat_v1";
   const MODE_KEY = "tamahomu_reply_mode_v1";
+  const LLM_MODEL_KEY = "tamahomu_llm_model_v1";
 
   const el = {
     sidebar: document.getElementById("sidebar"),
@@ -26,6 +27,7 @@
     llmDot: document.getElementById("llmDot"),
     llmStatus: document.getElementById("llmStatus"),
     llmLoadBtn: document.getElementById("llmLoadBtn"),
+    llmModelSelect: document.getElementById("llmModelSelect"),
     modelName: document.querySelector(".model-name"),
   };
 
@@ -39,6 +41,7 @@
   let llmError = "";
   let llmProgressText = "";
   let lastProgressAt = 0;
+  let llmModelKey = "lfm350";
 
   function uid() {
     if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
@@ -69,6 +72,8 @@
     try {
       const savedMode = localStorage.getItem(MODE_KEY);
       if (savedMode === "markov" || savedMode === "llm") replyMode = savedMode;
+      const savedModel = localStorage.getItem(LLM_MODEL_KEY);
+      if (savedModel && LLM && LLM.MODELS && LLM.MODELS[savedModel]) llmModelKey = savedModel;
       const raw = localStorage.getItem(STORAGE_KEY);
       if (!raw) return;
       const data = JSON.parse(raw);
@@ -209,6 +214,14 @@
     const hasText = el.input.value.trim().length > 0;
     el.sendBtn.disabled = generating || !hasText;
     if (el.randomBtn) el.randomBtn.disabled = generating;
+    if (el.llmModelSelect) {
+      el.llmModelSelect.disabled = generating || llmState === "loading" || llmState === "unsupported";
+    }
+  }
+
+  function currentModelSpec() {
+    if (LLM && LLM.getModel) return LLM.getModel(llmModelKey);
+    return { key: "lfm350", label: "LFM2.5 350M", size: "約280MB" };
   }
 
   function autoResizeInput() {
@@ -218,27 +231,32 @@
 
   function updateLlmUI() {
     if (!el.llmBar) return;
+    const spec = currentModelSpec();
     el.llmBar.hidden = replyMode !== "llm";
     el.modelBadge.textContent = replyMode === "llm" ? "ローカルLLM" : "ランダム生成";
     el.randomBtn.hidden = replyMode !== "markov";
     el.llmLoadBtn.classList.remove("pulse");
     el.llmDot.className = "llm-dot";
+    if (el.llmModelSelect) el.llmModelSelect.value = llmModelKey;
     if (llmState === "unsupported") {
       el.llmStatus.textContent = "このブラウザはWebGPU非対応です。ランダム生成（マルコフ）に切り替えてお使いください。";
       el.llmLoadBtn.hidden = true;
       el.llmDot.classList.add("error");
+      updateSendButton();
       return;
     }
     if (llmState === "loading") {
-      el.llmStatus.textContent = "モデルを準備中… " + (llmProgressText || "読み込み中");
+      el.llmStatus.textContent = "モデルを準備中… " + (spec.label + " / " + (llmProgressText || "読み込み中"));
       el.llmLoadBtn.hidden = true;
       el.llmDot.classList.add("loading");
+      updateSendButton();
       return;
     }
     if (llmState === "ready") {
-      el.llmStatus.textContent = "LLM準備完了（LFM2.5 1.2B JP・ブラウザ内 / 約744MB）";
+      el.llmStatus.textContent = "LLM準備完了（" + spec.label + "・" + spec.size + "／ブラウザ内）";
       el.llmLoadBtn.hidden = true;
       el.llmDot.classList.add("ready");
+      updateSendButton();
       return;
     }
     if (llmState === "error") {
@@ -246,11 +264,13 @@
       el.llmLoadBtn.hidden = false;
       el.llmLoadBtn.textContent = "再試行";
       el.llmDot.classList.add("error");
+      updateSendButton();
       return;
     }
-    el.llmStatus.textContent = "ブラウザ内LLM（LFM2.5 1.2B JP・約744MB）— 初回のみダウンロード";
+    el.llmStatus.textContent = "モデル未読み込み（" + spec.label + "・" + spec.size + "）— 初回のみダウンロード";
     el.llmLoadBtn.hidden = false;
     el.llmLoadBtn.textContent = "モデルを読み込む";
+    updateSendButton();
   }
 
   function updateModeUI() {
@@ -266,12 +286,13 @@
       return;
     }
     if (llmState === "loading" || llmState === "ready") return;
+    const spec = currentModelSpec();
     llmState = "loading";
     llmError = "";
     llmProgressText = "ダウンロード準備中…";
     updateLlmUI();
     try {
-      await LLM.load((p) => {
+      await LLM.load(llmModelKey, (p) => {
         const now = Date.now();
         if (now - lastProgressAt < 120 && p.status === "progress") return;
         lastProgressAt = now;
@@ -294,7 +315,7 @@
       llmState = "ready";
       llmProgressText = "";
       updateLlmUI();
-      showToast("LLMの準備ができました。話しかけてみてください。");
+      showToast(spec.label + " の準備ができました。話しかけてみてください。");
     } catch (err) {
       console.warn("LLM load failed", err);
       llmError = (err && err.message ? err.message : String(err)).slice(0, 160);
@@ -335,7 +356,8 @@
     const text = (rawText != null ? rawText : el.input.value).trim();
     if (!text || generating) return;
 
-    if (replyMode === "llm" && llmState !== "ready") {
+    if (replyMode === "llm" && (llmState !== "ready" || !LLM || !LLM.isLoaded(llmModelKey))) {
+      const spec = currentModelSpec();
       if (llmState === "loading") {
         showToast("モデルを読み込み中です。準備が終わるまでお待ちください。");
       } else if (llmState === "unsupported") {
@@ -343,7 +365,7 @@
       } else if (llmState === "error") {
         showToast("LLMの読み込みに失敗しました。再試行するか、ランダム生成に切り替えてください。", true);
       } else {
-        showToast("先に「モデルを読み込む」を押してください（約744MB・初回のみ）。", true);
+        showToast("先に「モデルを読み込む」を押してください（" + spec.size + "・初回のみ）。", true);
         el.llmLoadBtn.classList.remove("pulse");
         void el.llmLoadBtn.offsetWidth;
         el.llmLoadBtn.classList.add("pulse");
@@ -464,6 +486,26 @@
       }
       updateModeUI();
       el.input.focus();
+    });
+  }
+  if (el.llmModelSelect) {
+    el.llmModelSelect.addEventListener("change", () => {
+      if (generating || llmState === "loading") {
+        el.llmModelSelect.value = llmModelKey;
+        return;
+      }
+      const next = el.llmModelSelect.value;
+      if (!LLM || !LLM.MODELS || !LLM.MODELS[next]) return;
+      llmModelKey = next;
+      try {
+        localStorage.setItem(LLM_MODEL_KEY, llmModelKey);
+      } catch (e) {
+        /* ignore */
+      }
+      llmError = "";
+      llmProgressText = "";
+      llmState = LLM.isLoaded && LLM.isLoaded(llmModelKey) ? "ready" : "idle";
+      updateLlmUI();
     });
   }
   el.input.addEventListener("input", () => {
