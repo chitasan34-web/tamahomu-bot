@@ -397,7 +397,17 @@
     return { text: markov.text, topic: opts.topic || "other", source: "rule-none/" + markov.source };
   }
 
-  const api = { generateReply, decodeB64Utf8 };
+  function generateRandom(model, options) {
+    if (!model || !model.table || !model.sentences || !model.sentences.length) {
+      return { text: "そう。", source: "fallback" };
+    }
+    const opts = options || {};
+    const ng = getNg(model);
+    const recent = Array.isArray(opts.recent) ? opts.recent : [];
+    return generateMarkovReply(model, "", ng, recent);
+  }
+
+  const api = { generateReply, generateRandom, decodeB64Utf8 };
   api._rules = RULES;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   global.TamahomeEngine = api;

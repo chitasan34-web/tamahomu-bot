@@ -7,7 +7,7 @@
   <meta name="description" content="たまほ〜むさんの発言を学習した、ファンメイドの模倣チャットボットです。">
   <title>タマホームbot</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='32' fill='%2310a37f'/%3E%3Ctext x='32' y='43' text-anchor='middle' font-size='34' font-family='sans-serif' font-weight='700' fill='white'%3E%E3%82%BF%3C/text%3E%3C/svg%3E">
-  <link rel="stylesheet" href="style.css?v=3">
+  <link rel="stylesheet" href="style.css?v=4">
 </head>
 <body>
   <div class="app">
@@ -34,8 +34,12 @@
         </button>
         <div class="model-name">
           タマホームbot
-          <span class="model-badge">模倣チャット</span>
+          <span class="model-badge" id="modelBadge">ローカルLLM</span>
         </div>
+        <select id="modeSelect" class="mode-select" aria-label="返答モード" title="返答モード">
+          <option value="llm">AI会話（ローカルLLM）</option>
+          <option value="markov">ランダム生成（マルコフ）</option>
+        </select>
         <div class="top-actions">
           <button class="icon-btn" id="clearBtn" type="button" title="現在の会話を削除" aria-label="現在の会話を削除">
             <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 7h16M9 7V5h6v2M7 7l1 12h8l1-12M10 11v5M14 11v5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
@@ -48,7 +52,7 @@
           <section class="empty-state" id="emptyState">
             <div class="empty-logo">タ</div>
             <h1>何か話しかけてみて</h1>
-            <p>たまほ〜むさんの発言を学習した、ファンメイドの模倣チャットです。</p>
+            <p>ブラウザ内の小型LLM（LFM2.5 1.2B JP）と会話できます。マルコフ連鎖のランダム生成にも切り替え可能です。</p>
             <div class="chips">
               <button class="chip" type="button" data-prompt="こんにちは">こんにちは</button>
               <button class="chip" type="button" data-prompt="今日なに食べた？">今日なに食べた？</button>
@@ -61,19 +65,28 @@
       </div>
 
       <footer class="composer-wrap">
+        <div class="llm-bar" id="llmBar">
+          <div class="llm-info">
+            <span class="llm-dot" id="llmDot"></span>
+            <span id="llmStatus">ブラウザ内LLM（LFM2.5 1.2B JP・約744MB）</span>
+          </div>
+          <button class="llm-load-btn" id="llmLoadBtn" type="button">モデルを読み込む</button>
+        </div>
         <div class="composer">
           <textarea id="input" rows="1" placeholder="タマホームbotにメッセージを送る" aria-label="メッセージを入力"></textarea>
+          <button class="random-btn" id="randomBtn" type="button" title="タマホーム風の文章をランダム生成" aria-label="ランダム生成" hidden>🎲</button>
           <button class="send-btn" id="sendBtn" type="button" aria-label="送信" disabled>
             <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
           </button>
         </div>
-        <div class="disclaimer">ファンメイドの非公式ボットです。返信は自動生成され、事実と異なる場合があります。</div>
+        <div class="disclaimer">ファンメイドの非公式ボットです。AI会話はブラウザ内LLM、ランダム生成はマルコフ連鎖を使用します。返信は自動生成され、事実と異なる場合があります。</div>
       </footer>
     </main>
   </div>
 
-  <script src="engine.js?v=3"></script>
-  <script src="model.js?v=3"></script>
-  <script src="app.js?v=3"></script>
+  <script src="engine.js?v=4"></script>
+  <script src="model.js?v=4"></script>
+  <script src="llm.js?v=4"></script>
+  <script src="app.js?v=4"></script>
 </body>
 </html>
