@@ -42,6 +42,8 @@
   let llmProgressText = "";
   let lastProgressAt = 0;
   let llmModelKey = "lfm350";
+  let llmLoadStartedAt = 0;
+  let llmLoadTimer = null;
 
   function uid() {
     if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
@@ -246,7 +248,15 @@
       return;
     }
     if (llmState === "loading") {
-      el.llmStatus.textContent = "モデルを準備中… " + (spec.label + " / " + (llmProgressText || "読み込み中"));
+      const elapsed = llmLoadStartedAt ? Math.max(0, Math.floor((Date.now() - llmLoadStartedAt) / 1000)) : 0;
+      const timeText = elapsed >= 60 ? Math.floor(elapsed / 60) + "分" + (elapsed % 60) + "秒" : elapsed + "秒";
+      let note = "初回は" + spec.size + "のダウンロードで1〜3分かかることがあります";
+      if (elapsed >= 180) {
+        note = "3分以上かかっています。通信環境を確認するか、再読み込みしてください";
+      }
+      el.llmStatus.textContent =
+        "モデルを準備中… " + spec.label + " / " + (llmProgressText || "読み込み中") +
+        "（" + timeText + "経過）— " + note;
       el.llmLoadBtn.hidden = true;
       el.llmDot.classList.add("loading");
       updateSendButton();
@@ -290,6 +300,11 @@
     llmState = "loading";
     llmError = "";
     llmProgressText = "ダウンロード準備中…";
+    llmLoadStartedAt = Date.now();
+    if (llmLoadTimer) clearInterval(llmLoadTimer);
+    llmLoadTimer = setInterval(() => {
+      if (llmState === "loading") updateLlmUI();
+    }, 1000);
     updateLlmUI();
     try {
       await LLM.load(llmModelKey, (p) => {
@@ -314,12 +329,20 @@
       });
       llmState = "ready";
       llmProgressText = "";
+      if (llmLoadTimer) {
+        clearInterval(llmLoadTimer);
+        llmLoadTimer = null;
+      }
       updateLlmUI();
       showToast(spec.label + " の準備ができました。話しかけてみてください。");
     } catch (err) {
       console.warn("LLM load failed", err);
-      llmError = (err && err.message ? err.message : String(err)).slice(0, 160);
+      llmError = (err && err.message ? err.message : String(err)).slice(0, 200);
       llmState = "error";
+      if (llmLoadTimer) {
+        clearInterval(llmLoadTimer);
+        llmLoadTimer = null;
+      }
       updateLlmUI();
     }
   }
